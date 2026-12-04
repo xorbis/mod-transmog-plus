@@ -16,10 +16,10 @@
 #        Default:     1000 (10 Silver)
 #
 #    Transmog.UnlockOnObtain
-#        Description: Also add an appearance to the account collection when the item is obtained
-#                     (looted, won on a roll, quest reward, crafted, bought from a vendor), not only
-#                     when it is equipped. Items received by mail, trade or from the guild bank still
-#                     unlock when equipped.
+#        Description: Also add an appearance to the account collection when the item drops or is
+#                     obtained, not only when it is equipped: shown in a loot window or a group roll
+#                     (whoever wins it), looted, quest reward, crafted, bought from a vendor, or
+#                     received by trade, mail or from the guild bank.
 #        Default:     0
 #
 #    Transmog.Allowed

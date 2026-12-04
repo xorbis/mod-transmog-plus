@@ -1,6 +1,7 @@
 #include "Transmog.h"
 #include "TransmogAddonProtocol.h"
 #include "Chat.h"
+#include "LootMgr.h"
 
 // Player hooks maintain account collections and slot state across lifecycle events.
 class TransmogPlayerScript : public PlayerScript
@@ -15,7 +16,10 @@ public:
         PLAYERHOOK_ON_UNEQUIP_ITEM,
         PLAYERHOOK_ON_LEARN_SPELL,
         PLAYERHOOK_ON_AFTER_SET_VISIBLE_ITEM_SLOT,
-        PLAYERHOOK_ON_BEFORE_DURABILITY_REPAIR
+        PLAYERHOOK_ON_BEFORE_DURABILITY_REPAIR,
+        PLAYERHOOK_ON_AFTER_MOVE_ITEM_TO_INVENTORY,
+        PLAYERHOOK_ON_BEFORE_SEND_LOOT,
+        PLAYERHOOK_ON_LOOT_ROLL_START
     }) { }
 
 // Load shared account data before applying stored visible appearances.
@@ -55,14 +59,19 @@ public:
 // Add the item's look to the account collection; the hooks below decide when that happens.
     static void CollectAppearance(Player* player, Item* item)
     {
-        if (!item)
+        if (item)
+            CollectAppearance(player, item->GetTemplate());
+    }
+
+    static void CollectAppearance(Player* player, ItemTemplate const* itemTemplate)
+    {
+        if (!player || !itemTemplate)
             return;
 
         // XorWoW: playerbots never visit the transmogrifier; keep their ~200 accounts out of the collection table.
         if (player->GetSession()->IsBot())
             return;
 
-        ItemTemplate const* itemTemplate = item->GetTemplate();
         if (itemTemplate->Class != ITEM_CLASS_ARMOR && itemTemplate->Class != ITEM_CLASS_WEAPON)
             return;
 
@@ -89,14 +98,44 @@ public:
     }
 
 // XorWoW: with Transmog.UnlockOnObtain the look is collected as soon as the item enters the bags
-// (loot, group roll, quest reward, crafting, vendor). Mail, trade and the guild bank hand items
-// over through MoveItemToInventory, which has no hook, so those still unlock when worn.
+// (loot, group roll, quest reward, crafting, vendor).
     void OnPlayerStoreNewItem(Player* player, Item* item, uint32 /*count*/) override
     {
         if (!sTransmog->Enable || !sTransmog->UnlockOnObtain)
             return;
 
         CollectAppearance(player, item);
+    }
+
+// XorWoW: trade, mail and the guild bank hand existing items over through MoveItemToInventory.
+    void OnPlayerAfterMoveItemToInventory(Player* player, Item* item, bool /*update*/) override
+    {
+        if (!sTransmog->Enable || !sTransmog->UnlockOnObtain)
+            return;
+
+        CollectAppearance(player, item);
+    }
+
+// XorWoW: an item that drops unlocks for everyone shown it, whoever ends up with it:
+// every item the player can see in a loot window (corpse, chest, fishing, containers)...
+    void OnPlayerBeforeSendLoot(Player* player, ObjectGuid lootGuid, Loot* loot) override
+    {
+        if (!sTransmog->Enable || !sTransmog->UnlockOnObtain || !loot)
+            return;
+
+        for (std::vector<LootItem> const* list : { &loot->items, &loot->quest_items })
+            for (LootItem const& lootItem : *list)
+                if (!lootItem.is_looted && lootItem.AllowedForPlayer(player, lootGuid))
+                    CollectAppearance(player, sObjectMgr->GetItemTemplate(lootItem.itemid));
+    }
+
+// ...and every item a group roll window is opened for.
+    void OnPlayerLootRollStart(Player* player, uint32 itemId) override
+    {
+        if (!sTransmog->Enable || !sTransmog->UnlockOnObtain)
+            return;
+
+        CollectAppearance(player, sObjectMgr->GetItemTemplate(itemId));
     }
 
 // Clear the visible override while the equipment slot is empty.
