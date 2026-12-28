@@ -114,16 +114,31 @@ function Transmog:renderAvailableTransmogs(slot, itemClass)
 
 	twfdebug("renderAvailableTransmogs slot: " .. slot .. " itemClass: " .. itemClass)
 
-	if not self.transmogDataFromServer[slot] then
-		return
-	end
+    local entries
+    if self.illusionMode then
+        entries = self:IllusionEntries()
+    else
+        if not self.transmogDataFromServer[slot] then
+            return
+        end
+        entries = self.availableTransmogItems[slot][itemClass]
+    end
 
     self:hideItems(true)
     self:hideItemBorders()
 
-	self:setProgressBar(self:tableSize(self.transmogDataFromServer[slot][itemClass]), self.numTransmogs[slot][itemClass])
-    if self:tableSize(self.transmogDataFromServer[slot][itemClass]) == 0 then
-        TransmogFrameNoTransmogs:Show()
+    if self.illusionMode then
+        TransmogFrameCollected:Hide()
+    else
+        self:setProgressBar(self:tableSize(self.transmogDataFromServer[slot][itemClass]), self.numTransmogs[slot][itemClass])
+        if self:tableSize(self.transmogDataFromServer[slot][itemClass]) == 0 then
+            TransmogFrameNoTransmogs:Show()
+        end
+    end
+
+    local selectedId = self.transmogStatusToServer[slot]
+    if self.illusionMode then
+        selectedId = self.illusionToServer[slot]
     end
 
     local index = 0
@@ -131,7 +146,7 @@ function Transmog:renderAvailableTransmogs(slot, itemClass)
     local col = 0
     local itemIndex = 1
 
-    for _, item in ipairs(self.availableTransmogItems[slot][itemClass]) do
+    for _, item in ipairs(entries) do
 
         if index >= (self.currentPage - 1) * self.ipp and index < self.currentPage * self.ipp then
 
@@ -148,7 +163,7 @@ function Transmog:renderAvailableTransmogs(slot, itemClass)
             getglobal('TransmogLook' .. itemIndex .. 'ButtonRevert'):Hide()
             getglobal('TransmogLook' .. itemIndex .. 'ButtonCheck'):Hide()
 
-            if item.id == self.transmogStatusToServer[slot] then
+            if item.id == selectedId then
                 getglobal('TransmogLook' .. itemIndex .. 'Button'):SetNormalTexture('Interface\\AddOns\\Transmog\\assets\\item_bg_selected')
             else
                 getglobal('TransmogLook' .. itemIndex .. 'Button'):SetNormalTexture('Interface\\AddOns\\Transmog\\assets\\item_bg_normal')
@@ -364,11 +379,16 @@ function Transmog:renderAvailableTransmogs(slot, itemClass)
             if self.currentTransmogSlot == self.inventorySlots['SecondaryHandSlot'] then
                 local mainHand = self:EffectiveAppearance(self.inventorySlots['MainHandSlot'])
                 if mainHand then
-                    model:TryOn(mainHand)
+                    model:TryOn(self:IllusionPreviewLink(self.inventorySlots['MainHandSlot'], mainHand))
                 end
             end
 
-            if item.id ~= Transmog.HIDDEN_ITEM_ID then
+            if self.illusionMode then
+                local weapon = self:EffectiveAppearance(slot)
+                if weapon then
+                    model:TryOn(self:IllusionPreviewLink(slot, weapon, item.id))
+                end
+            elseif item.id ~= Transmog.HIDDEN_ITEM_ID then
                 model:TryOn(item.id);
             end
 
@@ -384,7 +404,7 @@ function Transmog:renderAvailableTransmogs(slot, itemClass)
         index = index + 1
     end
 
-    self.totalPages = self:ceil(self:tableSize(self.availableTransmogItems[slot][itemClass]) / self.ipp)
+    self.totalPages = self:ceil(self:tableSize(entries) / self.ipp)
 
     TransmogFramePageText:SetText("Page " .. self.currentPage .. "/" .. self.totalPages)
 
@@ -394,7 +414,7 @@ function Transmog:renderAvailableTransmogs(slot, itemClass)
         TransmogFrameLeftArrow:Enable()
     end
 
-    if self.currentPage == self.totalPages or self:tableSize(self.availableTransmogItems[slot][itemClass]) < self.ipp then
+    if self.currentPage == self.totalPages or self:tableSize(entries) < self.ipp then
         TransmogFrameRightArrow:Disable()
     else
         TransmogFrameRightArrow:Enable()

@@ -36,6 +36,15 @@ function Transmog:calculateCost(to)
         end
     end
 
+    for InventorySlotId, enchantId in pairs(self:PendingIllusions()) do
+        if enchantId ~= 0 then
+            transmogs = transmogs + 1
+            slots = slots .. "g" .. (InventorySlotId - 1) .. ":" .. enchantId .. ","
+        else
+            resets = resets + 1
+        end
+    end
+
     if to == 0 then
         transmogs = 0
         resets = 0

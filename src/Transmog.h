@@ -23,6 +23,8 @@
 
 // Reserved entry used to hide an armor-slot appearance without an item template.
 constexpr uint32 HIDDEN_ITEM_ID = 999999;
+// XorWoW: illusion value that removes a weapon's glow. Must stay in sync with the addon.
+constexpr uint32 NO_GLOW_ILLUSION = 65535;
 // Maximum appearance entries shown in one gossip page.
 constexpr uint8 MAX_ITEMS_PER_PAGE = 20;
 
@@ -80,6 +82,7 @@ public:
     static Transmog* instance();
 
     void LoadConfig();
+    void LoadTokenPieces();
 
     bool Enable;
     uint32 PriceCopper;
@@ -118,8 +121,12 @@ public:
     // Slot state is protected separately because it changes during equipment hooks.
     std::unordered_map<ObjectGuid, std::array<uint32, EQUIPMENT_SLOT_END>> slotMap;
     std::unordered_map<ObjectGuid, uint8> selectionCache;
+    // XorWoW: weapon illusions, guarded by slotMapMutex; only players who use one have an entry.
+    std::unordered_map<ObjectGuid, std::array<uint32, EQUIPMENT_SLOT_END>> illusionMap;
     // XorWoW: players whose own client is briefly sent the real item entries (see ResendVisibleItems).
     std::unordered_set<ObjectGuid> rawVisiblePlayers;
+    // XorWoW: tier token -> the tier pieces it is traded for. Filled once at startup, read-only afterwards.
+    std::unordered_map<uint32, std::set<uint32>> tokenPieces;
     mutable std::shared_mutex slotMapMutex;
     mutable std::shared_mutex collectionMutex;
 
@@ -144,6 +151,19 @@ public:
     // XorWoW: a repair makes the client redraw the real look; flip the visible fields to make it redraw the transmog.
     void ResendVisibleItems(Player* player);
     bool IsSendingRawVisible(ObjectGuid guid) const;
+
+    // XorWoW: weapon illusions (TransmogIllusions.cpp).
+    static bool IsIllusionSlot(uint8 slot);
+    static bool CanShowIllusion(uint8 slot, Item const* item);
+    static std::vector<uint32> GetAvailableIllusions();
+    static bool IsValidIllusion(uint32 enchantId);
+    uint32 GetIllusionCost(uint32 enchantId) const;
+    void LoadPlayerIllusions(ObjectGuid guid);
+    uint32 GetSlotIllusion(ObjectGuid guid, uint8 slot) const;
+    void SetSlotIllusion(Player* player, uint8 slot, uint32 enchantId);
+    TransmogApplyResult ApplyIllusion(Player* player, uint8 slot, uint32 enchantId);
+    static uint32 GetRealVisibleEnchant(Item const* item);
+    bool GetIllusionVisibleEnchant(Player const* player, uint8 slot, Item const* item, uint32& visibleEnchant) const;
 
     uint8 GetSelectedSlot(ObjectGuid guid) const;
     void SetSelectedSlot(ObjectGuid guid, uint8 slot);

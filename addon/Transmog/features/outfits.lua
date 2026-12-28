@@ -154,6 +154,7 @@ function Transmog_LoadOutfit(self, outfit)
         end
 
     end
+    Transmog:LoadOutfitIllusions(outfit)
     Transmog:calculateCost()
 end
 
@@ -170,6 +171,7 @@ function Transmog_SaveOutfit()
             transmogOutfits[Transmog.currentOutfit][InventorySlotId] = itemID
         end
     end
+    Transmog:SaveOutfitIllusions(Transmog.currentOutfit)
     TransmogFrameSaveOutfit:Disable()
 end
 
@@ -183,6 +185,7 @@ end
 -- Deletes the currently selected outfit.
 function Transmog_deleteOutfit()
     transmogOutfits[Transmog.currentOutfit] = nil
+    transmogOutfitIllusions[Transmog.currentOutfit] = nil
     TransmogFrameSaveOutfit:Disable()
     TransmogFrameDeleteOutfit:Disable()
     Transmog.currentOutfit = nil

@@ -77,6 +77,22 @@ namespace TransmogAddon
         SendToClient(player, "TransmogStatus:" + std::to_string(count) + out.str());
     }
 
+// XorWoW: the glows the realm offers, then the ones this character uses.
+    void SendIllusions(Player* player)
+    {
+        std::ostringstream list;
+        list << "IllusionList";
+        for (uint32 enchantId : Transmog::GetAvailableIllusions())
+            list << ":" << enchantId;
+        SendToClient(player, list.str());
+
+        std::ostringstream status;
+        status << "IllusionStatus";
+        for (uint8 slot : { EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND })
+            status << ":" << uint32(slot) << "," << sTransmog->GetSlotIllusion(player->GetGUID(), slot);
+        SendToClient(player, status.str());
+    }
+
 // Send one slot in bounded chunks because appearance lists can be large.
     void SendAvailableForSlot(Player* player, uint8 slot)
     {
@@ -141,6 +157,7 @@ namespace TransmogAddon
 
     void HandleGetTransmogStatus(Player* player, std::string const&)
     {
+        SendIllusions(player);
         SendStatus(player);
     }
 
@@ -225,7 +242,30 @@ namespace TransmogAddon
     {
         sTransmog->ClearAllSlots(player);
         sTransmog->RefreshAllSlots(player);
+        SendIllusions(player);
         SendStatus(player);
+    }
+
+// XorWoW: "slot:enchantId"; enchantId 0 gives the weapon its own glow back.
+    void HandleApplyIllusion(Player* player, std::string const& args)
+    {
+        std::vector<std::string_view> parts = Acore::Tokenize(args, ':', false);
+        uint32 slot;
+        uint32 enchantId;
+        if (parts.size() != 2 || !ParseUint32(parts[0], slot) || !ParseUint32(parts[1], enchantId) || slot >= EQUIPMENT_SLOT_END)
+        {
+            SendToClient(player, "ApplyIllusionResult:0");
+            return;
+        }
+
+        TransmogApplyResult result = sTransmog->ApplyIllusion(player, static_cast<uint8>(slot), enchantId);
+        if (result != TransmogApplyResult::Success && result != TransmogApplyResult::AlreadyApplied)
+        {
+            SendToClient(player, "ApplyIllusionResult:0");
+            return;
+        }
+
+        SendToClient(player, "ApplyIllusionResult:1:" + std::to_string(slot) + "," + std::to_string(enchantId));
     }
 
 // Calculate the same per-entry pricing used by appearance application.
@@ -244,6 +284,17 @@ namespace TransmogAddon
 
             uint32 parsedSlot;
             uint32 itemEntry;
+
+            // XorWoW: "g<slot>:<enchantId>" is a weapon illusion.
+            if (pairStr.front() == 'g')
+            {
+                uint32 enchantId;
+                if (ParseUint32(pairStr.substr(1, colon - 1), parsedSlot) && ParseUint32(pairStr.substr(colon + 1), enchantId) &&
+                    parsedSlot < EQUIPMENT_SLOT_END && Transmog::IsValidIllusion(enchantId))
+                    totalCost += sTransmog->GetIllusionCost(enchantId);
+                continue;
+            }
+
             if (!ParseUint32(pairStr.substr(0, colon), parsedSlot) ||
                 !ParseUint32(pairStr.substr(colon + 1), itemEntry) ||
                 parsedSlot >= EQUIPMENT_SLOT_END || itemEntry == 0)
@@ -271,6 +322,8 @@ namespace TransmogAddon
             HandleGetAvailableTransmogs(player, args);
         else if (command == "Apply")
             HandleApply(player, args);
+        else if (command == "ApplyIllusion")
+            HandleApplyIllusion(player, args);
         else if (command == "Remove")
             HandleRemove(player, args);
         else if (command == "RemoveAll")

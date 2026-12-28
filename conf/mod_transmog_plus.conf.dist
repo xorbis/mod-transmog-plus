@@ -19,7 +19,8 @@
 #        Description: Also add an appearance to the account collection when the item drops or is
 #                     obtained, not only when it is equipped: shown in a loot window or a group roll
 #                     (whoever wins it), looted, quest reward, crafted, bought from a vendor, or
-#                     received by trade, mail or from the guild bank.
+#                     received by trade, mail or from the guild bank. A tier token unlocks the
+#                     tier pieces the character's class can trade it for.
 #        Default:     0
 #
 #    Transmog.Allowed

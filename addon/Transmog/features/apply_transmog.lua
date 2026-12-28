@@ -114,6 +114,7 @@ function Transmog:transmogStatus()
         end
     end
 
+    self:UpdateIllusionButtons()
     self:calculateCost()
 end
 
@@ -126,6 +127,7 @@ function Apply_OnClick()
             pending = pending + 1
         end
     end
+    pending = pending + Transmog:tableSize(Transmog:PendingIllusions())
     Transmog.pendingApplyCount = pending
 
     TransmogFrameApplyButton:Disable()
@@ -138,6 +140,10 @@ function Apply_OnClick()
                 Transmog:aSend("Remove:" .. (InventorySlotId - 1))
             end
         end
+    end
+
+    for InventorySlotId, enchantId in pairs(Transmog:PendingIllusions()) do
+        Transmog:aSend("ApplyIllusion:" .. (InventorySlotId - 1) .. ":" .. enchantId)
     end
 end
 
@@ -161,10 +167,15 @@ function Transmog:ApplyTransmogResult(success, data)
         end
 
         Transmog:RefreshPendingGlows()
-        Transmog.pendingApplyCount = Transmog.pendingApplyCount - 1
-        if Transmog.pendingApplyCount <= 0 then
-			PlaySoundFile("Interface\\AddOns\\Transmog\\assets\\ui_transmogrify_apply.ogg", "Dialog");
-			Transmog:transmogStatus()
-		end
+        Transmog:FinishPendingApply()
 	end
+end
+
+-- Counts one applied change; the last one plays the sound and refreshes the window.
+function Transmog:FinishPendingApply()
+    self.pendingApplyCount = (self.pendingApplyCount or 1) - 1
+    if self.pendingApplyCount <= 0 then
+        PlaySoundFile("Interface\\AddOns\\Transmog\\assets\\ui_transmogrify_apply.ogg", "Dialog");
+        self:transmogStatus()
+    end
 end

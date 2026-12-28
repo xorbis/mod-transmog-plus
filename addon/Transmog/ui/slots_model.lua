@@ -71,7 +71,7 @@ function Transmog:RefreshPreviewModel()
     for _, InventorySlotId in ipairs(order) do
         local effective = self:EffectiveAppearance(InventorySlotId)
         if effective then
-            TransmogFramePlayerModel:TryOn(effective)
+            TransmogFramePlayerModel:TryOn(self:IllusionPreviewLink(InventorySlotId, effective))
         end
     end
 end
@@ -95,6 +95,11 @@ function Transmog_Try(itemId, slotName, newReset)
 
     if newReset and getglobal(slotName .. "NoEquip"):IsVisible() then
         return false
+    end
+
+    if not newReset and Transmog.illusionMode then
+        Transmog:TryIllusion(itemId)
+        return
     end
 
     Transmog:hideItemBorders()
@@ -216,13 +221,15 @@ function Transmog:hideItemBorders()
 end
 
 -- Selects a gear slot and displays available transmog options for it.
-function selectTransmogSlot(InventorySlotId, slotName)
+-- With illusions set, the options are weapon glows instead of appearances.
+function selectTransmogSlot(InventorySlotId, slotName, illusions)
 
 	twfdebug("selectTransmogSlot slot: " .. InventorySlotId)
 
     TransmogFrameNoTransmogs:Hide()
 
     if InventorySlotId == -1 then
+        Transmog.illusionMode = false
         Transmog:hidePlayerItemsBorders()
         Transmog:HidePlayerItemsAnimation()
         Transmog:hideItems(true)
@@ -240,6 +247,8 @@ function selectTransmogSlot(InventorySlotId, slotName)
     if getglobal(slotName .. "NoEquip"):IsVisible() then
         return false
     end
+
+    Transmog.illusionMode = illusions and true or false
 
     TransmogFrameSplash:Hide()
     TransmogFrameInstructions:Hide()
@@ -299,6 +308,7 @@ function Transmog_revert()
     for InventorySlotId, itemID in pairs(Transmog.transmogStatusFromServer) do
         Transmog.transmogStatusToServer[InventorySlotId] = itemID
     end
+    Transmog:RevertIllusions()
     Transmog:HidePlayerItemsAnimation()
 
     Transmog:Reset()

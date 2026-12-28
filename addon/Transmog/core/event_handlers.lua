@@ -89,6 +89,10 @@ Transmog:SetScript("OnEvent", function()
 					return
 				end
 
+				if Transmog:HandleIllusionMessage(message) then
+					return
+				end
+
 				if TransmogFrame_Find(message, "AvailableTransmogs", 1, true) then
 
 					-- Format: AvailableTransmogs:slot:class+subclass:amount:start|id1:id2:...|end

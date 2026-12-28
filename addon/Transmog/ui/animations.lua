@@ -48,7 +48,7 @@ end
 function Transmog:UpdateSlotGlow(slotName, slotId)
     local serverItem = self.transmogStatusFromServer[slotId]
     local localItem = self.transmogStatusToServer[slotId]
-    if serverItem ~= nil and localItem ~= nil and serverItem ~= localItem then
+    if (serverItem ~= nil and localItem ~= nil and serverItem ~= localItem) or self:PendingIllusions()[slotId] then
         self:ShowSlotGlow(slotName)
     else
         self:HideSlotGlow(slotName)

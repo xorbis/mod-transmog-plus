@@ -23,6 +23,8 @@ void Transmog::LoadPlayerSlots(ObjectGuid guid)
         } while (result->NextRow());
     }
 
+    LoadPlayerIllusions(guid);
+
     std::unique_lock<std::shared_mutex> lock(slotMapMutex);
     slotMap[guid] = localSlots;
 }
@@ -32,6 +34,7 @@ void Transmog::UnloadPlayerSlots(ObjectGuid guid)
 {
     std::unique_lock<std::shared_mutex> lock(slotMapMutex);
     slotMap.erase(guid);
+    illusionMap.erase(guid);
 }
 
 // A zero entry removes the override; other entries replace it in storage.
@@ -94,6 +97,12 @@ void Transmog::ApplySlot(Player* player, uint8 slot, Item* item)
         player->SetUInt16Value(index + 1, 0, item->GetEnchantmentId(PERM_ENCHANTMENT_SLOT));
         player->SetUInt16Value(index + 1, 1, item->GetEnchantmentId(TEMP_ENCHANTMENT_SLOT));
     }
+
+    // XorWoW: the core rewrites this field when an enchantment is applied, so the unit script patches
+    // outgoing updates as well; writing it here keeps it non-zero, or it would not be sent at all.
+    uint32 visibleEnchant;
+    if (GetIllusionVisibleEnchant(player, slot, item, visibleEnchant))
+        player->SetUInt32Value(index + 1, visibleEnchant);
 }
 
 // Reapply one slot after equipment, appearance, or visibility state changes.
@@ -104,6 +113,10 @@ void Transmog::RefreshSlot(Player* player, uint8 slot)
 
     Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
     player->SetVisibleItemSlot(slot, item);
+
+    // XorWoW: the field can already hold the new value while clients were sent a patched one.
+    if (IsIllusionSlot(slot))
+        player->ForceValuesUpdateAtIndex(GetVisibleItemIndex(slot) + 1);
 }
 
 // Login and broad state changes refresh every equipment slot together.
@@ -122,8 +135,10 @@ void Transmog::ClearAllSlots(Player* player)
         auto it = slotMap.find(guid);
         if (it != slotMap.end())
             it->second.fill(0);
+        illusionMap.erase(guid);
     }
     CharacterDatabase.Execute("DELETE FROM mod_transmog_plus WHERE Owner = {}", guid.GetCounter());
+    CharacterDatabase.Execute("DELETE FROM mod_transmog_plus_illusions WHERE Owner = {}", guid.GetCounter());
 }
 
 // Selection is UI state and defaults to the first equipment slot.
@@ -163,6 +178,10 @@ void Transmog::ResendVisibleItems(Player* player)
             Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
             if (item && GetVisibleEntryForSlot(player, slot, item) != item->GetEntry())
                 player->ForceValuesUpdateAtIndex(GetVisibleItemIndex(slot));
+
+            uint32 visibleEnchant;
+            if (GetIllusionVisibleEnchant(player, slot, item, visibleEnchant))
+                player->ForceValuesUpdateAtIndex(GetVisibleItemIndex(slot) + 1);
         }
     };
 

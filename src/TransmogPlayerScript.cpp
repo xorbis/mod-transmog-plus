@@ -54,6 +54,7 @@ public:
     void OnPlayerDelete(ObjectGuid guid, uint32) override
     {
         CharacterDatabase.Execute("DELETE FROM mod_transmog_plus WHERE Owner = {}", guid.GetCounter());
+        CharacterDatabase.Execute("DELETE FROM mod_transmog_plus_illusions WHERE Owner = {}", guid.GetCounter());
     }
 
 // Add the item's look to the account collection; the hooks below decide when that happens.
@@ -71,6 +72,13 @@ public:
         // XorWoW: playerbots never visit the transmogrifier; keep their ~200 accounts out of the collection table.
         if (player->GetSession()->IsBot())
             return;
+
+        // Only the UnlockOnObtain hooks ever pass a token: it cannot be equipped.
+        if (itemTemplate->Class == ITEM_CLASS_MISC)
+        {
+            CollectTokenPieces(player, itemTemplate->ItemId);
+            return;
+        }
 
         if (itemTemplate->Class != ITEM_CLASS_ARMOR && itemTemplate->Class != ITEM_CLASS_WEAPON)
             return;
@@ -136,6 +144,28 @@ public:
             return;
 
         CollectAppearance(player, sObjectMgr->GetItemTemplate(itemId));
+    }
+
+// XorWoW: a tier token has no look of its own, it unlocks the pieces the player's class trades it for
+// (all of them when the class has one per spec).
+    static void CollectTokenPieces(Player* player, uint32 tokenId)
+    {
+        auto pieces = sTransmog->tokenPieces.find(tokenId);
+        if (pieces == sTransmog->tokenPieces.end())
+            return;
+
+        for (uint32 itemId : pieces->second)
+        {
+            ItemTemplate const* piece = sObjectMgr->GetItemTemplate(itemId);
+            if (!piece || !(piece->AllowableClass & player->getClassMask()) || !(piece->AllowableRace & player->getRaceMask()))
+                continue;
+            if (piece->HasFlag2(ITEM_FLAG2_FACTION_HORDE) && player->GetTeamId() != TEAM_HORDE)
+                continue;
+            if (piece->HasFlag2(ITEM_FLAG2_FACTION_ALLIANCE) && player->GetTeamId() != TEAM_ALLIANCE)
+                continue;
+
+            CollectAppearance(player, piece);
+        }
     }
 
 // Clear the visible override while the equipment slot is empty.

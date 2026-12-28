@@ -13,7 +13,8 @@ public:
 // Limit patch tracking to player visible-item fields to avoid unrelated updates.
     bool ShouldTrackValuesUpdatePosByIndex(Unit const* unit, uint8, uint16 index) override
     {
-        return unit->IsPlayer() && index >= PLAYER_VISIBLE_ITEM_1_ENTRYID && index <= PLAYER_VISIBLE_ITEM_19_ENTRYID && (index & 1);
+        return unit->IsPlayer() && ((index >= PLAYER_VISIBLE_ITEM_1_ENTRYID && index <= PLAYER_VISIBLE_ITEM_19_ENTRYID && (index & 1)) ||
+            IsWeaponEnchantField(index));
     }
 
 // Replace visible-item data in the outgoing update while preserving the packet shape.
@@ -35,6 +36,17 @@ public:
                 continue;
 
             uint16 index = pair.first;
+            if (IsWeaponEnchantField(index))
+            {
+                uint8 slot = (index - PLAYER_VISIBLE_ITEM_1_ENCHANTMENT) / 2;
+                Item const* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+                uint32 visibleEnchant;
+                // Weapons without an illusion keep the value the core put in the update.
+                if (sTransmog->Enable && sTransmog->GetIllusionVisibleEnchant(player, slot, item, visibleEnchant))
+                    valuesUpdateBuf.put(pair.second, raw ? Transmog::GetRealVisibleEnchant(item) : visibleEnchant);
+                continue;
+            }
+
             // Transmog display data is patched through the odd visible-item update fields.
             if (index < PLAYER_VISIBLE_ITEM_1_ENTRYID || index > PLAYER_VISIBLE_ITEM_19_ENTRYID || !(index & 1))
                 continue;
@@ -53,6 +65,13 @@ public:
 
             valuesUpdateBuf.put(pair.second, entry);
         }
+    }
+
+private:
+// XorWoW: the visible enchantments of the two weapon slots, which illusions replace.
+    static bool IsWeaponEnchantField(uint16 index)
+    {
+        return index == PLAYER_VISIBLE_ITEM_16_ENCHANTMENT || index == PLAYER_VISIBLE_ITEM_17_ENCHANTMENT;
     }
 };
 
