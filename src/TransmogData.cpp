@@ -35,7 +35,7 @@ void Transmog::UnloadPlayerSlots(ObjectGuid guid)
     std::unique_lock<std::shared_mutex> lock(slotMapMutex);
     slotMap.erase(guid);
     illusionMap.erase(guid);
-    stockWingsPlayers.erase(guid);
+    fastWingsPlayers.erase(guid);
 }
 
 // A zero entry removes the override; other entries replace it in storage.

@@ -213,7 +213,7 @@ public:
         sTransmog->ResendVisibleItems(player);
     }
 
-// XorWoW: /roar switches the wings of the Hood of the Malefic between looping and stock.
+// XorWoW: /roar switches the wings of the Hood of the Malefic between 30 and 3 seconds.
     void OnPlayerTextEmote(Player* player, uint32 textEmote, uint32, ObjectGuid) override
     {
         if (sTransmog->Enable && textEmote == TEXT_EMOTE_ROAR)

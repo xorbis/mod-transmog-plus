@@ -25,9 +25,9 @@
 constexpr uint32 HIDDEN_ITEM_ID = 999999;
 // XorWoW: illusion value that removes a weapon's glow. Must stay in sync with the addon.
 constexpr uint32 NO_GLOW_ILLUSION = 65535;
-// XorWoW: client-only copy of the Hood of the Malefic whose wings loop (Patch-Z); the core answers
+// XorWoW: client-only copy of the Hood of the Malefic whose wings spread every 3 seconds (Patch-Z); the core answers
 // item queries for it (ItemHandler.cpp).
-constexpr uint32 LOOPING_WINGS_HOOD = 262001;
+constexpr uint32 FAST_WINGS_HOOD = 262001;
 // Maximum appearance entries shown in one gossip page.
 constexpr uint8 MAX_ITEMS_PER_PAGE = 20;
 
@@ -128,8 +128,8 @@ public:
     std::unordered_map<ObjectGuid, std::array<uint32, EQUIPMENT_SLOT_END>> illusionMap;
     // XorWoW: players whose own client is briefly sent the real item entries (see ResendVisibleItems).
     std::unordered_set<ObjectGuid> rawVisiblePlayers;
-    // XorWoW: characters whose hood wings only show on a jump or a roar, guarded by slotMapMutex.
-    std::unordered_set<ObjectGuid> stockWingsPlayers;
+    // XorWoW: characters whose hood wings spread every 3 seconds, guarded by slotMapMutex.
+    std::unordered_set<ObjectGuid> fastWingsPlayers;
     // XorWoW: tier token -> the tier pieces it is traded for. Filled once at startup, read-only afterwards.
     std::unordered_map<uint32, std::set<uint32>> tokenPieces;
     mutable std::shared_mutex slotMapMutex;
