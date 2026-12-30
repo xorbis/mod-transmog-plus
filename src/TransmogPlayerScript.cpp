@@ -19,7 +19,8 @@ public:
         PLAYERHOOK_ON_BEFORE_DURABILITY_REPAIR,
         PLAYERHOOK_ON_AFTER_MOVE_ITEM_TO_INVENTORY,
         PLAYERHOOK_ON_BEFORE_SEND_LOOT,
-        PLAYERHOOK_ON_LOOT_ROLL_START
+        PLAYERHOOK_ON_LOOT_ROLL_START,
+        PLAYERHOOK_ON_TEXT_EMOTE
     }) { }
 
 // Load shared account data before applying stored visible appearances.
@@ -36,6 +37,7 @@ public:
 
         sTransmog->LoadPlayerSlots(player->GetGUID());
         sTransmog->RefreshAllSlots(player);
+        sTransmog->LoadPlayerWings(player);
     }
 
 // Release both per-player state and the account cache reference.
@@ -55,6 +57,7 @@ public:
     {
         CharacterDatabase.Execute("DELETE FROM mod_transmog_plus WHERE Owner = {}", guid.GetCounter());
         CharacterDatabase.Execute("DELETE FROM mod_transmog_plus_illusions WHERE Owner = {}", guid.GetCounter());
+        CharacterDatabase.Execute("DELETE FROM mod_transmog_plus_wings WHERE Owner = {}", guid.GetCounter());
     }
 
 // Add the item's look to the account collection; the hooks below decide when that happens.
@@ -208,6 +211,13 @@ public:
             return;
 
         sTransmog->ResendVisibleItems(player);
+    }
+
+// XorWoW: /roar switches the wings of the Hood of the Malefic between looping and stock.
+    void OnPlayerTextEmote(Player* player, uint32 textEmote, uint32, ObjectGuid) override
+    {
+        if (sTransmog->Enable && textEmote == TEXT_EMOTE_ROAR)
+            sTransmog->ToggleWings(player);
     }
 };
 

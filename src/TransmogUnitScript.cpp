@@ -59,7 +59,7 @@ public:
             uint32 entry;
 
             if (sTransmog->Enable && !raw)
-                entry = sTransmog->GetVisibleEntryForSlot(player, slot, item);
+                entry = sTransmog->GetClientEntryForSlot(player, slot, item);
             else
                 entry = item ? item->GetEntry() : 0;
 

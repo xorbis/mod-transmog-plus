@@ -35,6 +35,7 @@ void Transmog::UnloadPlayerSlots(ObjectGuid guid)
     std::unique_lock<std::shared_mutex> lock(slotMapMutex);
     slotMap.erase(guid);
     illusionMap.erase(guid);
+    stockWingsPlayers.erase(guid);
 }
 
 // A zero entry removes the override; other entries replace it in storage.
@@ -176,7 +177,7 @@ void Transmog::ResendVisibleItems(Player* player)
         for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
         {
             Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
-            if (item && GetVisibleEntryForSlot(player, slot, item) != item->GetEntry())
+            if (item && GetClientEntryForSlot(player, slot, item) != item->GetEntry())
                 player->ForceValuesUpdateAtIndex(GetVisibleItemIndex(slot));
 
             uint32 visibleEnchant;
